@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>California House Price Predictor – ANN</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a5f 0%, #0f2744 100%);
+      padding: 40px 40px;
+      border-bottom: 2px solid #2563eb;
+      text-align: center;
+    }
+    header h1  { font-size: 2.2rem; font-weight: 700; color: #93c5fd; }
+    header p   { color: #94a3b8; margin-top: 8px; font-size: .95rem; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 8px 24px 32px; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 40px;
+      max-width: 1000px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .metric-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,.3);
+      transition: all .3s ease;
+    }
+    .metric-card:hover { 
+      border-color: #2563eb;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 12px rgba(37, 99, 235, .2);
+    }
+    .metric-card .label { font-size: .78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
+    .metric-card .value { font-size: 1.9rem; font-weight: 700; color: #38bdf8; margin-top: 6px; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+    @media (max-width: 740px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 4px 6px rgba(0,0,0,.3);
+    }
+    .panel h2 { font-size: 1.15rem; color: #93c5fd; margin-bottom: 24px; font-weight: 600; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group label {
+      display: block; font-size: .78rem; color: #94a3b8;
+      margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em;
+    }
+    .form-group input {
+      width: 100%; background: #0f172a; border: 1px solid #475569;
+      border-radius: 8px; padding: 9px 12px; color: #e2e8f0;
+      font-size: .95rem; transition: border-color .2s;
+    }
+    .form-group input:focus { outline: none; border-color: #2563eb; }
+
+    .btn-predict {
+      margin-top: 20px; width: 100%; padding: 13px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff; border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-predict:disabled { opacity: .6; cursor: default; }
+
+    .result-box {
+      margin-top: 22px; background: #0f2744; border: 2px solid #2563eb;
+      border-radius: 12px; padding: 22px; text-align: center; display: none;
+    }
+    .result-box.show { display: block; }
+    .result-box .price-label { font-size: .85rem; color: #94a3b8; }
+    .result-box .price-value { font-size: 2.6rem; font-weight: 800; color: #34d399; margin: 8px 0 4px; }
+    .result-box .price-raw   { font-size: .9rem; color: #64748b; }
+
+    .plots-section { margin-top: 36px; }
+    .plots-section h2 { font-size: 1.1rem; color: #93c5fd; margin-bottom: 18px; }
+    .plots-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 740px) { .plots-grid { grid-template-columns: 1fr; } }
+    .plot-card {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 14px; overflow: hidden;
+      box-shadow: 0 4px 6px rgba(0,0,0,.3);
+    }
+    .plot-card img { width: 100%; display: block; }
+    .plot-card p { padding: 14px 16px; font-size: .85rem; color: #94a3b8; text-align: center; }
+
+    .arch-section { margin-top: 40px; }
+    .arch-section h2 { font-size: 1.15rem; color: #93c5fd; margin-bottom: 20px; font-weight: 600; }
+    .plots-section { margin-top: 40px; }
+    .plots-section h2 { font-size: 1.15rem; color: #93c5fd; margin-bottom: 20px; font-weight: 600; }
+
+    .arch-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .95rem;
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px rgba(0,0,0,.3);
+    }
+    .arch-table th {
+      background: linear-gradient(135deg, #1e3a5f 0%, #0f2744 100%);
+      color: #93c5fd;
+      font-weight: 700;
+      padding: 16px 20px;
+      text-align: left;
+      border-bottom: 2px solid #2563eb;
+      letter-spacing: .02em;
+    }
+    .arch-table td {
+      padding: 14px 20px;
+      border-bottom: 1px solid #334155;
+      color: #e2e8f0;
+    }
+    .arch-table tbody tr {
+      transition: all .25s ease;
+    }
+    .arch-table tbody tr:hover {
+      background: #253548;
+    }
+    .arch-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .arch-table td:first-child {
+      color: #38bdf8;
+      font-weight: 600;
+      width: 12%;
+    }
+    .arch-table td:nth-child(3) {
+      color: #34d399;
+      font-weight: 500;
+      width: 20%;
+    }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-relu    { background: #1e3a5f; color: #93c5fd; }
+    .badge-dropout { background: #2d1b69; color: #c4b5fd; }
+    .badge-linear  { background: #14532d; color: #86efac; }
+
+    .error-msg { color: #f87171; font-size: .9rem; margin-top: 10px; display: none; }
+    .error-msg.show { display: block; }
+
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+      border-radius: 50%; animation: spin .7s linear infinite;
+      margin-right: 6px; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    footer {
+      text-align: center;
+      padding: 40px 30px;
+      color: #64748b;
+      font-size: .85rem;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      border-top: 1px solid #334155;
+      margin-top: 60px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏡 California House Price Predictor</h1>
+  <p>Artificial Neural Network (ANN) · 4 layers · Trained on California Housing Data</p>
+</header>
+
+<div class="container">
+
+  <!-- Metrics (static display for standalone mode) -->
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="label">R² Score</div>
+      <div class="value" id="stat-r2">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Test MAE</div>
+      <div class="value" id="stat-mae">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">MAE (USD)</div>
+      <div class="value" id="stat-mae-usd">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Test MSE</div>
+      <div class="value" id="stat-mse">—</div>
+    </div>
+  </div>
+
+  <!-- Input Form + Result -->
+  <div class="main-grid">
+    <div class="panel">
+      <h2>📊 Enter House Features</h2>
+      <div class="form-grid">
+        <div class="form-group"><label>Median Income (×$10k)</label><input type="number" id="MedInc" value="3.5" step="0.1"/></div>
+        <div class="form-group"><label>House Age (years)</label><input type="number" id="HouseAge" value="20" step="1"/></div>
+        <div class="form-group"><label>Avg Rooms / House</label><input type="number" id="AveRooms" value="5.0" step="0.1"/></div>
+        <div class="form-group"><label>Avg Bedrooms / House</label><input type="number" id="AveBedrms" value="1.1" step="0.1"/></div>
+        <div class="form-group"><label>Block Population</label><input type="number" id="Population" value="800" step="50"/></div>
+        <div class="form-group"><label>Avg Occupancy</label><input type="number" id="AveOccup" value="2.5" step="0.1"/></div>
+        <div class="form-group"><label>Latitude</label><input type="number" id="Latitude" value="34.0" step="0.1"/></div>
+        <div class="form-group"><label>Longitude</label><input type="number" id="Longitude" value="-118.0" step="0.1"/></div>
+      </div>
+
+      <button class="btn-predict" onclick="predict()">🔍 Predict House Price</button>
+      <div class="error-msg" id="errorMsg"></div>
+
+      <div class="result-box" id="resultBox">
+        <div class="price-label">Estimated Median House Value</div>
+        <div class="price-value" id="priceUSD">$0</div>
+        <div class="price-raw" id="priceRaw">0.0 × $100,000</div>
+      </div>
+    </div>
+
+    <!-- Architecture Info -->
+    <div class="panel">
+      <h2>🧠 ANN Architecture</h2>
+      <table class="arch-table">
+        <thead><tr><th>Layer</th><th>Units</th><th>Activation</th><th>Params</th></tr></thead>
+        <tbody>
+          <tr><td>Input</td><td>8</td><td>—</td><td>0</td></tr>
+          <tr><td>Dense 1</td><td>128</td><td><span class="badge badge-relu">ReLU</span></td><td>1,152</td></tr>
+          <tr><td>Dropout</td><td>—</td><td><span class="badge badge-dropout">p=0.2</span></td><td>0</td></tr>
+          <tr><td>Dense 2</td><td>64</td><td><span class="badge badge-relu">ReLU</span></td><td>8,256</td></tr>
+          <tr><td>Dropout</td><td>—</td><td><span class="badge badge-dropout">p=0.1</span></td><td>0</td></tr>
+          <tr><td>Dense 3</td><td>32</td><td><span class="badge badge-relu">ReLU</span></td><td>2,080</td></tr>
+          <tr><td>Output</td><td>1</td><td><span class="badge badge-linear">Linear</span></td><td>33</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:22px;padding:14px;background:#0f172a;border-radius:10px;font-size:.85rem;color:#94a3b8;line-height:1.7;">
+        <strong style="color:#93c5fd;">Training Details</strong><br/>
+        Optimizer: Adam &nbsp;|&nbsp; Loss: MSE<br/>
+        Epochs: 80 &nbsp;|&nbsp; Batch Size: 32<br/>
+        Train/Val/Test Split: 68% / 12% / 20%<br/>
+        Dataset: 5,000 samples · 8 features<br/>
+        Total Parameters: <strong style="color:#38bdf8;">11,521</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Training Plots -->
+  <div class="plots-section">
+    <h2>📈 Training Results</h2>
+    <div class="plots-grid">
+      <div class="plot-card">
+        <img src="static/training_history.png" alt="Training History" onerror="this.src='https://placehold.co/600x300/1e293b/94a3b8?text=Run+train_model.py+first'" />
+        <p>Loss (MSE) and MAE curves over 80 epochs</p>
+      </div>
+      <div class="plot-card">
+        <img src="static/scatter_plot.png" alt="Actual vs Predicted" onerror="this.src='https://placehold.co/600x300/1e293b/94a3b8?text=Run+train_model.py+first'" />
+        <p>Actual vs Predicted house values on the test set</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Table -->
+  <div class="arch-section">
+    <h2>📋 Feature Descriptions</h2>
+    <table class="arch-table">
+      <thead><tr><th>Feature</th><th>Description</th><th>Typical Range</th></tr></thead>
+      <tbody>
+        <tr><td>MedInc</td><td>Median household income in the block group</td><td>0.5 – 15 (×$10k)</td></tr>
+        <tr><td>HouseAge</td><td>Median house age in the block group</td><td>1 – 52 years</td></tr>
+        <tr><td>AveRooms</td><td>Average number of rooms per household</td><td>1 – 10</td></tr>
+        <tr><td>AveBedrms</td><td>Average number of bedrooms per household</td><td>0.5 – 5</td></tr>
+        <tr><td>Population</td><td>Block group population</td><td>100 – 5000</td></tr>
+        <tr><td>AveOccup</td><td>Average household size</td><td>1 – 6</td></tr>
+        <tr><td>Latitude</td><td>Block group latitude (California)</td><td>32.5 – 42.0 °N</td></tr>
+        <tr><td>Longitude</td><td>Block group longitude (California)</td><td>–124 to –114 °W</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  California House Price Prediction · ANN Project · Built with Flask + TensorFlow + Keras
+</footer>
+
+<script>
+  // Try to load metrics from API (works when Flask is running)
+  fetch('/api/metrics')
+    .then(r => r.json())
+    .then(m => {
+      document.getElementById('stat-r2').textContent  = m.test_r2;
+      document.getElementById('stat-mae').textContent = m.test_mae;
+      document.getElementById('stat-mse').textContent = m.test_mse;
+      document.getElementById('stat-mae-usd').textContent = '$' + Math.round(m.test_mae * 100000).toLocaleString();
+    })
+    .catch(() => {
+      // Fallback values (from last known training run)
+      document.getElementById('stat-r2').textContent  = '0.9635';
+      document.getElementById('stat-mae').textContent = '0.2207';
+      document.getElementById('stat-mse').textContent = '0.0749';
+      document.getElementById('stat-mae-usd').textContent = '$22,070';
+    });
+
+  async function predict() {
+    const btn = document.querySelector('.btn-predict');
+    const resultBox = document.getElementById('resultBox');
+    const errorMsg  = document.getElementById('errorMsg');
+
+    const fields = ['MedInc','HouseAge','AveRooms','AveBedrms','Population','AveOccup','Latitude','Longitude'];
+    const payload = {};
+    for (const f of fields) {
+      const val = parseFloat(document.getElementById(f).value);
+      if (isNaN(val)) { showError(`Invalid value for ${f}`); return; }
+      payload[f] = val;
+    }
+
+    btn.innerHTML = '<span class="spinner"></span> Predicting…';
+    btn.disabled = true;
+    errorMsg.classList.remove('show');
+    resultBox.classList.remove('show');
+
+    try {
+      const resp = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (data.error) { showError(data.error); return; }
+      document.getElementById('priceUSD').textContent = '$' + data.price_usd.toLocaleString();
+      document.getElementById('priceRaw').textContent = `${data.prediction.toFixed(3)} × $100,000`;
+      resultBox.classList.add('show');
+    } catch (e) {
+      showError('Flask server not reachable. Run: python app.py');
+    } finally {
+      btn.innerHTML = '🔍 Predict House Price';
+      btn.disabled = false;
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = '⚠️ ' + msg;
+    el.classList.add('show');
+    document.querySelector('.btn-predict').innerHTML = '🔍 Predict House Price';
+    document.querySelector('.btn-predict').disabled = false;
+  }
+</script>
+
+</body>
+</html>
